@@ -1,30 +1,37 @@
-# Terraform Module Template
+# tf-atom-eventbridge-bus-aws
 
-<!-- Badges: Update REPO_OWNER/REPO_NAME after creating from template -->
-[![CI](https://github.com/PlatformStackPulse/terraform-atom-molecule-module-template/actions/workflows/ci.yml/badge.svg)](../../actions/workflows/ci.yml)
-[![Release](https://github.com/PlatformStackPulse/terraform-atom-molecule-module-template/actions/workflows/auto-release.yml/badge.svg)](../../actions/workflows/auto-release.yml)
-[![CodeQL](https://github.com/PlatformStackPulse/terraform-atom-molecule-module-template/actions/workflows/codeql.yml/badge.svg)](../../actions/workflows/codeql.yml)
-[![Changelog](https://github.com/PlatformStackPulse/terraform-atom-molecule-module-template/actions/workflows/changelog.yml/badge.svg)](../../actions/workflows/changelog.yml)
-![Latest Release](https://img.shields.io/github/v/release/PlatformStackPulse/terraform-atom-molecule-module-template?label=latest%20release&sort=semver)
-![Terraform](https://img.shields.io/badge/terraform-%3E%3D1.6.0-blue?logo=terraform)
-![License](https://img.shields.io/github/license/PlatformStackPulse/terraform-atom-molecule-module-template)
+> A PlatformStackPulse Terraform **atom** for provisioning an AWS EventBridge event bus with consistent, `tf-label`-driven naming and tagging.
 
-A production-ready template for creating Terraform modules following the **one module per repository** best practice, with built-in CI/CD, security scanning, testing, documentation generation, and publishing to public registries.
+[![CI](https://github.com/PlatformStackPulse/tf-atom-eventbridge-bus-aws/actions/workflows/ci.yml/badge.svg)](../../actions/workflows/ci.yml)
+[![Release](https://github.com/PlatformStackPulse/tf-atom-eventbridge-bus-aws/actions/workflows/auto-release.yml/badge.svg)](../../actions/workflows/auto-release.yml)
+[![CodeQL](https://github.com/PlatformStackPulse/tf-atom-eventbridge-bus-aws/actions/workflows/codeql.yml/badge.svg)](../../actions/workflows/codeql.yml)
+![Terraform](https://img.shields.io/badge/terraform-%3E%3D1.11.3-blue?logo=terraform)
+![License](https://img.shields.io/github/license/PlatformStackPulse/tf-atom-eventbridge-bus-aws)
+
+This atom is a single-purpose building block for AWS EventBridge messaging. It wires in the
+shared [`tf-label`](https://github.com/PlatformStackPulse/tf-label) context so every resource it
+manages inherits the platform's standard `namespace`/`stage`/`name` ID and tag conventions, and
+so it can be composed into higher-level molecules and cells without naming drift.
+
+> **Status:** The labeling/context interface (`context.tf` + `tf-label`) and the full quality
+> harness (tests, CI, security scan, docs) are in place. The EventBridge bus resource lives in
+> `main.tf` and is gated by the `enabled` input — when `enabled = false` the module creates
+> nothing.
 
 ## Features
 
-- **One Module Per Repo** — Module lives at the root; no nested `modules/` directory
-- **Registry Publishing** — Auto-publish to Terraform Registry, Artifactory, or GitLab on release
-- **Native Terraform Testing** — `terraform test` with mock providers (no external tools)
-- **Security Scanning** — Trivy IaC scanning for HIGH/CRITICAL vulnerabilities
-- **Linting** — TFLint with AWS ruleset (preset "all")
-- **Auto Documentation** — terraform-docs generates README sections on every commit
-- **GitHub Actions CI/CD** — Workflows for the full module lifecycle
-- **Auto Release** — CI passes on main → auto-tag → GitHub Release created
-- **Pre-Commit Hooks** — Format, validate, lint, docs, and security on every commit
-- **Conventional Commits** — Enforced commit message format
-- **Semantic Versioning** — Automated version management and releases
-- **DevContainer** — VS Code remote development ready
+- **`tf-label` naming & tagging** — Every resource is named/tagged from the shared context
+  (`namespace`, `tenant`, `environment`, `stage`, `name`, `attributes`, `tags`), so IDs like
+  `eg-test-thing` are consistent across the whole platform.
+- **`enabled` toggle** — Set `enabled = false` to disable the module and provision no resources
+  (safe conditional composition in molecules/cells).
+- **Context chaining** — Accepts a full `context` object so it can be dropped into any
+  `tf-label`-based composition and inherit parent labels.
+- **Native Terraform testing** — Unit tests via `terraform test` with a mock AWS provider (no
+  credentials, no real AWS calls); optional integration tests against real AWS.
+- **Quality gates baked in** — TFLint (AWS ruleset), Trivy IaC security scanning, terraform-docs
+  freshness, conventional commits, and pre-commit hooks.
+- **Automated release** — CI green on `main` → auto semver tag → GitHub Release.
 
 ## CI Pipeline
 
@@ -77,40 +84,41 @@ See [TEMPLATE_GUIDE.md](TEMPLATE_GUIDE.md) for detailed instructions.
 
 ## Usage
 
-### From GitHub
-
 ```hcl
-module "this" {
-  source = "github.com/PlatformStackPulse/terraform-aws-my-module?ref=v1.0.0"
+module "eventbridge_bus" {
+  source = "git::https://github.com/PlatformStackPulse/tf-atom-eventbridge-bus-aws.git?ref=v1.0.0"
 
-  name        = "my-resource"
-  environment = "dev"
-  namespace   = "myorg"
+  # tf-label ID elements (drive naming + tagging, e.g. "eg-prod-orders")
+  namespace = "eg"
+  stage     = "prod"
+  name      = "orders"
+
+  # Toggle the whole atom on/off (default: true)
+  enabled = true
 
   tags = {
-    Project = "example"
+    Project = "orders-platform"
     Owner   = "platform-engineering"
   }
 }
 ```
 
-### From Terraform Registry
+With the inputs above, the module derives a `tf-label` ID of `eg-prod-orders` and applies the
+standard tag set to every resource it manages. Set `enabled = false` to provision nothing.
 
-```hcl
-module "this" {
-  source  = "PlatformStackPulse/my-module/aws"
-  version = "~> 1.0"
+### Inputs at a glance
 
-  name        = "my-resource"
-  environment = "dev"
-  namespace   = "myorg"
+| Input | Required | Purpose |
+|-------|:--------:|---------|
+| `namespace` | recommended | Org abbreviation used to keep IDs globally unique (e.g. `eg`). |
+| `stage` | recommended | Role/stage element (e.g. `prod`, `staging`, `dev`). |
+| `name` | recommended | Component name (e.g. `orders`). |
+| `enabled` | no | `false` disables the module (creates no resources). Default `true`. |
+| `tags` | no | Additional tags merged into the generated tag set. |
 
-  tags = {
-    Project = "example"
-    Owner   = "platform-engineering"
-  }
-}
-```
+> None of the inputs are strictly required (all have `tf-label` defaults), but supplying
+> `namespace`, `stage`, and `name` is what gives resources meaningful, collision-free names.
+> See the full generated input/output reference in **Module Documentation** below.
 
 ## Module Structure
 
@@ -312,6 +320,34 @@ No resources.
 |------|-------------|
 | <a name="output_enabled"></a> [enabled](#output\_enabled) | Whether the module is enabled. |
 <!-- END_TF_DOCS -->
+
+## Tests
+
+The module ships with native `terraform test` suites under `tests/`:
+
+| Suite | Location | Provider | What it does |
+|-------|----------|----------|--------------|
+| Unit | `tests/unit/main_test.tftest.hcl` | mock AWS (`mock_provider`) | Runs `terraform plan` with a sample context (`namespace="eg"`, `stage="test"`, `name="thing"`) and asserts on **plan-known** values only — the derived `tf-label` ID (`eg-test-thing`) and the `enabled` pass-through. Also verifies that `enabled = false` reports disabled and yields an empty ID. No AWS credentials required. |
+| Integration | `tests/integration/main_test.tftest.hcl` | real AWS | Optional, credential-gated tests that `apply` against a live account. |
+
+Run them locally:
+
+```bash
+terraform init -backend=false
+
+# Unit tests (mock provider — no AWS credentials)
+terraform test -test-directory=tests/unit
+
+# or via the Makefile
+make test-unit
+
+# Integration tests (requires AWS credentials)
+terraform test -test-directory=tests/integration
+```
+
+> **Note:** use `-test-directory=tests/unit`, **not** `-filter=tests/unit/`. The `-filter`
+> form silently matches zero test files and runs no assertions; `-test-directory` is what
+> actually executes the suite. CI (`ci.yml`) and the `Makefile` both use `-test-directory`.
 
 ## Learning Materials
 
