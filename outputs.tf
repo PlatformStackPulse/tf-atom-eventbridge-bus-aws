@@ -4,6 +4,16 @@ output "enabled" {
 }
 
 output "id" {
-  description = "The disambiguated tf-label ID for this module's resources (e.g. \"eg-test-thing\")."
-  value       = module.this.id
+  description = "The id (name) of the EventBridge event bus."
+  value       = try(aws_cloudwatch_event_bus.this[0].id, null)
+}
+
+output "arn" {
+  description = "The ARN of the EventBridge event bus."
+  value       = try(aws_cloudwatch_event_bus.this[0].arn, null)
+}
+
+output "name" {
+  description = "The name of the EventBridge event bus."
+  value       = try(aws_cloudwatch_event_bus.this[0].name, null)
 }
