@@ -1,43 +1,31 @@
-# Unit Tests for tf-atom-eventbridge-bus-aws
-#
-# These tests use a mock AWS provider — no real AWS calls are made and no
-# credentials are required. They assert on plan-KNOWN values only (the
-# tf-label ID string and input pass-throughs), never on computed ARNs/IDs
-# which are unknown under a mock provider.
-#
-# Run with:         terraform test -test-directory=tests/unit
-# Run verbose:      terraform test -test-directory=tests/unit -verbose
-# Run a single run: terraform test -test-directory=tests/unit -run creates_when_enabled
-
 mock_provider "aws" {}
 
+# Standard tf-label inputs shared by every run block below.
 variables {
   namespace = "eg"
   stage     = "test"
   name      = "thing"
-  enabled   = true
 }
 
-# ---------------------------------------------------------------------------
-# Test: module is enabled and computes the expected tf-label ID
-# ---------------------------------------------------------------------------
 run "creates_when_enabled" {
   command = plan
 
   assert {
     condition     = output.enabled == true
-    error_message = "Module should report enabled == true when var.enabled is true."
+    error_message = "Module should report enabled = true when enabled is left at its default."
   }
 
   assert {
-    condition     = output.id == "eg-test-thing"
-    error_message = "tf-label ID should be the delimited namespace-stage-name (eg-test-thing)."
+    condition     = length(aws_cloudwatch_event_bus.this) == 1
+    error_message = "Exactly one aws_cloudwatch_event_bus should be planned when enabled."
+  }
+
+  assert {
+    condition     = aws_cloudwatch_event_bus.this[0].name == "eg-test-thing"
+    error_message = "Bus name should default to the tf-label id."
   }
 }
 
-# ---------------------------------------------------------------------------
-# Test: module is disabled — creates nothing and reports disabled
-# ---------------------------------------------------------------------------
 run "disabled_creates_nothing" {
   command = plan
 
@@ -47,11 +35,16 @@ run "disabled_creates_nothing" {
 
   assert {
     condition     = output.enabled == false
-    error_message = "Module should report enabled == false when var.enabled is false."
+    error_message = "Module should report enabled = false when enabled = false is passed."
   }
 
   assert {
-    condition     = output.id == ""
-    error_message = "tf-label ID should be empty when the module is disabled."
+    condition     = length(aws_cloudwatch_event_bus.this) == 0
+    error_message = "No aws_cloudwatch_event_bus should be planned when disabled."
+  }
+
+  assert {
+    condition     = output.id == null && output.arn == null
+    error_message = "id and arn outputs should be null when the module is disabled."
   }
 }
