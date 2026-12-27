@@ -90,7 +90,7 @@ See [TEMPLATE_GUIDE.md](TEMPLATE_GUIDE.md) for detailed instructions.
 
 ```hcl
 module "eventbridge_bus" {
-  source = "git::https://github.com/PlatformStackPulse/tf-atom-eventbridge-bus-aws.git?ref=v1.0.0"
+  source = "git::https://github.com/PlatformStackPulse/tf-atom-eventbridge-bus-aws.git?ref=v1.1.0"
 
   # tf-label ID elements (drive naming + tagging, e.g. "eg-prod-orders")
   namespace = "eg"
